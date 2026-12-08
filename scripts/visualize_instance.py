@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
+from scipy.sparse.csgraph import csgraph_from_dense, shortest_path
 
 from visualize_solution import (BASE, COLORS, _add_scale_bar, data_path, load_layout,
                                 parse_dat)
@@ -45,16 +46,14 @@ def load_instance(case: str, base: Path = BASE) -> dict:
     C[a, b] = C[b, a] = E[:, 2]
     np.fill_diagonal(C, 0.0)
     nodes = nodes.set_index("node_id").loc[V].reset_index()
-    # Cheapest route cost between nodes: the direct cable in a complete graph,
-    # otherwise a shortest path (e.g. tiny, where not every pair is linked).
-    if np.isnan(C).any():
-        import networkx as nx
-        G = nx.Graph()
-        G.add_nodes_from(range(n))
-        G.add_weighted_edges_from(zip(a, b, E[:, 2]))
-        route = nx.floyd_warshall_numpy(G, nodelist=range(n))
-    else:
-        route = C
+    # Cheapest cable route between nodes. Always a shortest path, even in a
+    # complete graph: the costs break the triangle inequality, so a route
+    # through other nodes can beat the direct cable.
+    W = np.where(np.isnan(C), np.inf, C)
+    np.fill_diagonal(W, np.inf)
+    # null_value=inf keeps zero-cost cables as edges (dense zeros would be dropped).
+    route = shortest_path(csgraph_from_dense(W, null_value=np.inf), method="D", directed=False)
+    np.fill_diagonal(route, 0.0)
     return {"inst": inst, "nodes": nodes, "V": V, "idx": idx, "C": C, "route": route,
             "F": set(inst.get("F", [])), "P": list(inst.get("P", [])),
             "Q": float(inst.get("Q", 0.0)), "root": int(inst["r"])}
@@ -293,7 +292,7 @@ def plot_connections(case, data, tt, out):
     a2.set_yscale("log")
     a2.set_xlabel("Cable cost c (M€)")
     a2.set_ylabel("Number of cables (log scale)")
-    a2.set_title("Cable cost distribution: useful cables are the short ones", fontsize=10)
+    a2.set_title("Cable cost distribution", fontsize=10)
     a2.legend(fontsize=8)
     fig.suptitle(f"{case}: connection costs", fontsize=13)
     fig.tight_layout()
