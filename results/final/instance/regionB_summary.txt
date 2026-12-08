@@ -1,0 +1,7 @@
+regionB: 1639 nodes = 65 turbine sites + 1566 junctions + 8 substations (root 1632)
+  1,342,341 possible cables (complete graph)
+  quota 300 GWh of 405.7 GWh available (74%)
+  needs at least 44 turbines by energy alone
+  turbine-only cost lower bound ≈ 189.95 M€ (cables ignored)
+  turbine cost per GWh: 0.51–1.09 M€
+  cable to nearest substation: 5.4–11.7 M€

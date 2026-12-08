@@ -1,0 +1,8 @@
+{
+  "status": "heuristic (provided)",
+  "objective_million_EUR": 260.59793998045495,
+  "energy_GWh": 300.55483599999997,
+  "quota_GWh": 300.0,
+  "selected_turbines": 45,
+  "selected_edges": 61
+}

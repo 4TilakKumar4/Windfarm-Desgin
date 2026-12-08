@@ -1,6 +1,6 @@
 """Plot the problem data (no solution needed) to show the structure of an instance.
 
-Figures written to results/instance/:
+Figures written to results/final/instance/:
     <case>_1_site_map.png      every candidate site, junction and substation
     <case>_2_turbines.png      energy vs cost per site, and the energy quota
     <case>_3_connections.png   turbine value vs distance to the grid; cable costs
@@ -389,7 +389,7 @@ def summary_text(case, data, tt, qa) -> str:
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("case", help='"regionA", "regionB" or "tiny"')
-    p.add_argument("--out-dir", type=Path, default=BASE / "results" / "instance")
+    p.add_argument("--out-dir", type=Path, default=BASE / "results" / "final" / "instance")
     p.add_argument("--best-known", type=float, default=None,
                    help="optimal objective (M€) to mark on the quota plot")
     a = p.parse_args()

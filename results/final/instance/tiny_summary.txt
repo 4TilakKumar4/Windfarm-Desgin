@@ -1,0 +1,7 @@
+tiny: 4 nodes = 2 turbine sites + 1 junctions + 1 substations (root 1)
+  3 possible cables (sparse)
+  quota 8 GWh of 9.0 GWh available (89%)
+  needs at least 2 turbines by energy alone
+  turbine-only cost lower bound ≈ 4.40 M€ (cables ignored)
+  turbine cost per GWh: 0.50–0.60 M€
+  cable to nearest substation: 2.0–2.0 M€
