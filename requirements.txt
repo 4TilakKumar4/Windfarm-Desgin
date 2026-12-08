@@ -6,3 +6,4 @@ matplotlib>=3.7
 pytest>=7.0
 ipykernel>=6.0
 amplpy>=0.18
+scipy>=1.10
