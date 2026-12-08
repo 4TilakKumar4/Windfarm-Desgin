@@ -25,9 +25,10 @@ Windfarm-Desgin/
 ├── experiments/            batch runner for solver-settings studies, analysis, phone alerts
 │   └── configs/            one JSON file per study
 ├── results/                solutions, figures and study outputs
-│   ├── instance/           problem-data figures
 │   ├── experiments/        raw study runs (logs, per-run metrics)
 │   └── final/              summaries and figures to cite in the report
+│       ├── baseline/       cost-only solutions (tiny, Region A) and the Region B heuristic
+│       └── instance/       problem-data figures
 └── Provided Materials/     original course handout, untouched
 ```
 
@@ -103,7 +104,7 @@ The analysis reports medians with 95% bootstrap confidence intervals over seeds.
 
 The best design is found within the first minute; the remaining time goes into proving no better design exists. The default setting does that fastest, so the notebook uses it.
 
-**What the data shows** (see `results/instance/`):
+**What the data shows** (see `results/final/instance/`):
 - **Turbine cost is almost constant** (4.33–4.37 M€ in Region A), so what separates sites is their energy output and their distance from the network. Cables are about 30% of the optimal cost.
 - **Region B is much harder.** Its quota is 74% of all available energy (Region A's is 44%), and it has about 125 times as many possible cables.
 
