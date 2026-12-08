@@ -7,9 +7,16 @@ substations are not physical distances, so substations are left out of the MDS
 step and placed afterwards by least-squares trilateration. The resulting map is
 correct up to rotation, reflection and scale.
 
+Landscape-model result files (with a landscape_impact column, written by
+export_and_validate with impact weights) are detected automatically: cables and
+turbines are then coloured by landscape impact on one shared scale, and the side
+panel reports cost and impact separately.
+
 Usage (from the repository root):
     python scripts/visualize_solution.py regionA
     python scripts/visualize_solution.py tiny --show
+    python scripts/visualize_solution.py regionA --tag regionA_alpha0.5   # landscape-model run
+    python scripts/visualize_solution.py regionA --tag regionA_alpha0.5 --impact-max 16
 
 From the notebook:
     from visualize_solution import plot_solution
@@ -25,6 +32,7 @@ import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
 import pandas as pd
+from matplotlib.colors import ListedColormap, Normalize
 from matplotlib.lines import Line2D
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 
@@ -39,11 +47,30 @@ COLORS = {
     "substation": "#c00000",
 }
 
+# Same hue family as the landscape plots in visualize_instance.py; the palest
+# yellows are cut off so low-impact cables stay visible on white.
+IMPACT_CMAP = ListedColormap(plt.cm.YlOrRd(np.linspace(0.22, 1.0, 256)), name="impact")
+
 
 
 # Data loading
 def data_path(case: str, base: Path = BASE) -> Path:
     return base / "datasets" / case / f"{case}.dat"
+
+
+def load_s_turbine(case: str, base: Path = BASE) -> dict[int, float]:
+    """s_turbine for every candidate turbine, read from <case>_landscape.dat.
+    Only that one statement is parsed (the h table can be tens of MB)."""
+    path = data_path(case, base).with_name(f"{case}_landscape.dat")
+    if not path.is_file():
+        return {}
+    text = path.read_text()
+    start = text.find("param s_turbine")
+    if start < 0:
+        return {}
+    body = text[text.index(":=", start) + 2: text.index(";", start)]
+    tok = body.split()
+    return {int(tok[i]): float(tok[i + 1]) for i in range(0, len(tok) - 1, 2)}
 
 
 def parse_dat(path: Path) -> dict:
@@ -190,29 +217,54 @@ def load_layout(case: str, base: Path = BASE, results_dir: Path | None = None,
 
 
 # Plotting
-def build_graph(case: str, nodes: pd.DataFrame, results_dir: Path) -> nx.Graph:
-    """Graph of the selected solution, with node attributes from the layout."""
-    sel_nodes = pd.read_csv(results_dir / f"{case}_nodes.csv")
-    sel_edges = pd.read_csv(results_dir / f"{case}_edges.csv")
+def build_graph(tag: str, nodes: pd.DataFrame, results_dir: Path) -> nx.Graph:
+    """Graph of the selected solution, with node attributes from the layout.
+    Sets G.graph["landscape"] when the result files carry landscape impact."""
+    sel_nodes = pd.read_csv(results_dir / f"{tag}_nodes.csv")
+    sel_edges = pd.read_csv(results_dir / f"{tag}_edges.csv")
+    landscape = "landscape_impact" in sel_edges.columns
     attrs = nodes.set_index("node_id").to_dict("index")
-    G = nx.Graph()
-    for v in sel_nodes["node_id"]:
-        G.add_node(int(v), **attrs[int(v)])
-    for row in sel_edges.itertuples(index=False):
-        a, b = int(row.u), int(row.v)
+    G = nx.Graph(landscape=landscape)
+    for row in sel_nodes.to_dict("records"):
+        v = int(row["node_id"])
+        G.add_node(v, **attrs[v], impact=float(row.get("landscape_impact", 0.0)))
+    for row in sel_edges.to_dict("records"):
+        a, b = int(row["u"]), int(row["v"])
         artificial = attrs[a]["role"] == "substation" and attrs[b]["role"] == "substation"
-        G.add_edge(a, b, cost=float(row.cost_million_EUR), artificial=artificial)
+        G.add_edge(a, b, cost=float(row["cost_million_EUR"]), artificial=artificial,
+                   impact=float(row.get("landscape_impact", 0.0)))
     return G
 
 
-def _summary_text(summary: dict) -> str:
+def _summary_text(summary: dict, G: nx.Graph | None = None) -> str:
     def f(x, fmt):
         return "n/a" if x is None else format(x, fmt)
-    lines = [
-        f"Status: {summary.get('status', 'n/a')}",
-        f"Investment: {f(summary.get('objective_million_EUR'), '.3f')} M€",
-        f"Best bound: {f(summary.get('best_bound'), '.3f')} M€",
-        f"Rel. gap: {f(summary.get('relative_gap'), '.2%')}",
+    if "landscape_impact" in summary:
+        # Landscape model: the objective is a weighted sum, so it has no unit of its own.
+        cable_imp = turb_imp = None
+        if G is not None:
+            cable_imp = sum(d["impact"] for _, _, d in G.edges(data=True))
+            turb_imp = sum(d["impact"] for _, d in G.nodes(data=True))
+        lines = [
+            f"Status: {summary.get('status', 'n/a')}",
+            f"Weights: cost {f(summary.get('cost_weight'), 'g')}, "
+            f"impact {f(summary.get('impact_weight'), 'g')}",
+            f"Objective: {f(summary.get('objective'), '.3f')} (weighted)",
+            f"Best bound: {f(summary.get('best_bound'), '.3f')}",
+            f"Rel. gap: {f(summary.get('relative_gap'), '.2%')}",
+            f"Cost: {f(summary.get('cost_million_EUR'), '.3f')} M€",
+            f"Impact: {f(summary.get('landscape_impact'), '.2f')}",
+        ]
+        if cable_imp is not None:
+            lines.append(f"  cables {cable_imp:.2f}, turbines {turb_imp:.2f}")
+    else:
+        lines = [
+            f"Status: {summary.get('status', 'n/a')}",
+            f"Investment: {f(summary.get('objective_million_EUR'), '.3f')} M€",
+            f"Best bound: {f(summary.get('best_bound'), '.3f')} M€",
+            f"Rel. gap: {f(summary.get('relative_gap'), '.2%')}",
+        ]
+    lines += [
         f"Energy: {f(summary.get('energy_GWh'), '.2f')} / {f(summary.get('quota_GWh'), '.0f')} GWh",
         f"Turbines: {summary.get('selected_turbines', 'n/a')}   "
         f"Edges: {summary.get('selected_edges', 'n/a')}",
@@ -248,18 +300,25 @@ def _add_scale_bar(ax, span_x: float, loc: str = "lower left"):
 
 def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
                   out: Path | None = None, labels: bool | None = None,
-                  recompute_layout: bool = False, show: bool = False):
+                  recompute_layout: bool = False, show: bool = False,
+                  tag: str | None = None, impact_max: float | None = None):
     """Draw the selected network for `case` and save it as a PNG.
 
+    `tag` names the result files (<tag>_nodes.csv, ...) and defaults to `case`;
+    use it for landscape-model runs such as tag="regionA_alpha0.5". `impact_max` fixes the
+    top of the impact colour scale; pass the same value for every weight so the
+    maps can be compared (default: the largest impact on this map).
     Returns (fig, ax, G). `labels=None` labels selected nodes when there are few.
     """
+    tag = tag or case
     results_dir = Path(results_dir or base / "results")
     nodes = load_layout(case, base, results_dir, recompute_layout)
-    G = build_graph(case, nodes, results_dir)
+    G = build_graph(tag, nodes, results_dir)
+    landscape = G.graph["landscape"]
     if not nx.is_tree(G):
-        print(f"[warning] selected network for {case} is not a tree")
+        print(f"[warning] selected network for {tag} is not a tree")
 
-    summary_file = results_dir / f"{case}_summary.json"
+    summary_file = results_dir / f"{tag}_summary.json"
     summary = json.loads(summary_file.read_text()) if summary_file.is_file() else {}
 
     pos = {int(r.node_id): (r.x, r.y) for r in nodes.itertuples()}
@@ -297,7 +356,18 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
     grid = [(a, b) for a, b, d in G.edges(data=True) if d["artificial"]]
     costs = np.array([G.edges[e]["cost"] for e in real]) if real else np.array([])
     widths = 1.2 + 2.8 * costs / costs.max() if len(costs) and costs.max() > 0 else 1.5
-    for edgelist, kw in ((real, dict(width=widths, edge_color=COLORS["cable"])),
+    if landscape:
+        # One impact scale for cables (h) and turbines (s_turbine): both are terms
+        # of the same Impact sum. The range covers every candidate turbine, so maps
+        # for different weights share the turbine end of the scale.
+        s_all = load_s_turbine(case, base)
+        edge_imp = [G.edges[e]["impact"] for e in real]
+        vmax = impact_max or max([*s_all.values(), *edge_imp, 1e-9])
+        imp_norm = Normalize(0, vmax)
+        cable_color = [IMPACT_CMAP(imp_norm(v)) for v in edge_imp]
+    else:
+        cable_color = COLORS["cable"]
+    for edgelist, kw in ((real, dict(width=widths, edge_color=cable_color)),
                          (grid, dict(width=1.2, style="dashed", edge_color=COLORS["grid"]))):
         if edgelist:
             coll = nx.draw_networkx_edges(G, pos, edgelist=edgelist, ax=ax, **kw)
@@ -307,17 +377,25 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
     js = by_role["junction"][by_role["junction"].node_id.isin(selected)]
     ax.scatter(js.x, js.y, s=22, c=COLORS["junction_sel"], zorder=4)
 
-    # Selected turbines, coloured by cost per GWh.
+    # Selected turbines: coloured by landscape impact (landscape model) or cost per GWh.
     ts = by_role["turbine"][by_role["turbine"].node_id.isin(selected)]
-    cand = by_role["turbine"]
-    eff_all = cand.w_million_EUR / cand.q_GWh.replace(0, np.nan)
-    sc = ax.scatter(ts.x, ts.y, s=tsize(ts.q_GWh), marker="^",
-                    c=ts.w_million_EUR / ts.q_GWh.replace(0, np.nan), cmap="viridis_r",
-                    vmin=eff_all.min(), vmax=eff_all.max(),
-                    edgecolors="black", linewidths=0.6, zorder=5)
-    if len(ts):
+    if landscape:
+        sc = ax.scatter(ts.x, ts.y, s=tsize(ts.q_GWh), marker="^",
+                        c=[G.nodes[int(v)]["impact"] for v in ts.node_id],
+                        cmap=IMPACT_CMAP, norm=imp_norm,
+                        edgecolors="black", linewidths=0.6, zorder=5)
+        cbar_label = "Landscape impact: cable h (colour of line), turbine s_turbine (colour of ▲)"
+    else:
+        cand = by_role["turbine"]
+        eff_all = cand.w_million_EUR / cand.q_GWh.replace(0, np.nan)
+        sc = ax.scatter(ts.x, ts.y, s=tsize(ts.q_GWh), marker="^",
+                        c=ts.w_million_EUR / ts.q_GWh.replace(0, np.nan), cmap="viridis_r",
+                        vmin=eff_all.min(), vmax=eff_all.max(),
+                        edgecolors="black", linewidths=0.6, zorder=5)
+        cbar_label = "Selected turbine cost per energy (M€ / GWh)"
+    if len(ts) or (landscape and real):
         cb = fig.colorbar(sc, cax=cax, orientation="horizontal")
-        cb.set_label("Selected turbine cost per energy (M€ / GWh)", fontsize=9)
+        cb.set_label(cbar_label, fontsize=9)
         cb.ax.tick_params(labelsize=8)
     else:
         cax.axis("off")
@@ -338,12 +416,13 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
             ax.annotate(str(v), (x, y), xytext=(4, 4), textcoords="offset points",
                         fontsize=7, zorder=7)
 
-    side.text(0.04, 1.0, _summary_text(summary), transform=side.transAxes, va="top",
+    side.text(0.04, 1.0, _summary_text(summary, G), transform=side.transAxes, va="top",
               ha="left", fontsize=9, family="monospace",
               bbox=dict(boxstyle="round", facecolor="white", edgecolor="#999"))
 
+    sample = IMPACT_CMAP(0.6) if landscape else "#3b9a7a"
     legend = [
-        Line2D([], [], marker="^", ls="", markersize=10, markerfacecolor="#3b9a7a",
+        Line2D([], [], marker="^", ls="", markersize=10, markerfacecolor=sample,
                markeredgecolor="black", label="Selected turbine (size ∝ GWh)"),
         Line2D([], [], marker="^", ls="", markersize=9, markerfacecolor="none",
                markeredgecolor=COLORS["candidate"], label="Unused candidate turbine"),
@@ -353,7 +432,9 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
                label="Unused junction"),
         Line2D([], [], marker="s", ls="", markersize=9, markerfacecolor=COLORS["substation"],
                markeredgecolor="black", label="Substation (outlined = root)"),
-        Line2D([], [], color=COLORS["cable"], lw=2.5, label="Cable (width ∝ cost)"),
+        Line2D([], [], color=sample if landscape else COLORS["cable"], lw=2.5,
+               label="Cable (width ∝ cost, colour = impact)" if landscape
+               else "Cable (width ∝ cost)"),
         Line2D([], [], color=COLORS["grid"], lw=1.2, ls="--",
                label="Existing grid link (artificial)"),
     ]
@@ -365,11 +446,16 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
     _add_scale_bar(ax, span_x)
     ax.set_xticks([])
     ax.set_yticks([])
-    ax.set_title(f"{case}: selected wind-farm network", fontsize=13)
+    title = f"{tag}: selected wind-farm network"
+    if landscape:
+        title += (f" (weights: cost {summary.get('cost_weight', 'n/a'):g}, "
+                  f"impact {summary.get('impact_weight', 'n/a'):g})"
+                  if isinstance(summary.get("cost_weight"), (int, float)) else " (landscape model)")
+    ax.set_title(title, fontsize=13)
     ax.set_xlabel("Layout reconstructed from cable costs; "
                   "distances ∝ cable length, orientation arbitrary", fontsize=8)
 
-    out = Path(out or results_dir / f"{case}_solution.png")
+    out = Path(out or results_dir / f"{tag}_solution.png")
     fig.savefig(out, dpi=200, bbox_inches="tight")
     print(f"[plot] saved {out}")
     if show:
@@ -380,6 +466,9 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("case", help='"tiny", "regionA" or "regionB"')
+    p.add_argument("--tag", default=None,
+                   help="result-file prefix if it differs from the case, "
+                        "e.g. regionA_alpha0.5 (default: the case name)")
     p.add_argument("--results-dir", type=Path, default=None,
                    help="folder with <case>_nodes/edges/summary files (default: results/)")
     p.add_argument("--out", type=Path, default=None, help="output image path")
@@ -387,12 +476,16 @@ def main():
                    help="label selected nodes (default: only if <= 60 selected)")
     p.add_argument("--recompute-layout", action="store_true",
                    help="ignore the cached <case>_layout.csv")
+    p.add_argument("--impact-max", type=float, default=None,
+                   help="Landscape model: fixed top of the impact colour scale; use the same "
+                        "value for every weight so the maps are comparable")
     p.add_argument("--show", action="store_true", help="open an interactive window")
     a = p.parse_args()
     if not a.show:
         plt.switch_backend("Agg")
     plot_solution(a.case, results_dir=a.results_dir, out=a.out, labels=a.labels,
-                  recompute_layout=a.recompute_layout, show=a.show)
+                  recompute_layout=a.recompute_layout, show=a.show, tag=a.tag,
+                  impact_max=a.impact_max)
 
 
 if __name__ == "__main__":
