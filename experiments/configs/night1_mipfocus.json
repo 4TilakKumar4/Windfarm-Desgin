@@ -1,0 +1,52 @@
+{
+  "study": "night1_mipfocus",
+  "description": "Region A baseline: effect of Gurobi MIPFocus on time vs. gap. 4 settings x paired seeds 1-30, 11 threads, run sequentially. Time limit 16 min, except mipfocus3 at 30 min (it is close to proving optimality at 16 min; mipfocus1 is not, so it stays at 16 min).",
+  "case": "regionA",
+  "base_options": "mip:bestbound=1 mipgap=0.0001",
+  "configs": {
+    "mipfocus0": "mipfocus=0",
+    "mipfocus1": "mipfocus=1",
+    "mipfocus2": "mipfocus=2",
+    "mipfocus3": "mipfocus=3"
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+  ],
+  "time_limit": 960,
+  "time_limits": {
+    "mipfocus3": 1800
+  },
+  "threads": 11,
+  "overhead_s": 20,
+  "deadline_hours": 16,
+  "notify": true
+}
