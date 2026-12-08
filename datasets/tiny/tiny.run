@@ -1,0 +1,7 @@
+# Run from this folder (datasets/tiny): ampl tiny.run
+reset;
+model ../../models/quota_steiner.mod;
+data tiny.dat;
+option solver gurobi;
+solve;
+display Investment, x, z, forward, reverse;
