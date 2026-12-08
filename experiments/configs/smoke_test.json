@@ -1,0 +1,13 @@
+{
+  "study": "smoke_test",
+  "description": "Pipeline check: 2 settings x 2 seeds x 20 s on Region A, no notifications.",
+  "case": "regionA",
+  "base_options": "mip:bestbound=1 mipgap=0.0001",
+  "configs": {"mipfocus0": "mipfocus=0", "mipfocus3": "mipfocus=3"},
+  "seeds": [1, 2],
+  "time_limit": 20,
+  "threads": 11,
+  "overhead_s": 10,
+  "deadline_hours": 1,
+  "notify": false
+}
