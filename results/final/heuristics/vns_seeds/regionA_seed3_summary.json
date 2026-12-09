@@ -1,0 +1,50 @@
+{
+  "case": "regionA",
+  "seed": 3,
+  "time_limit": 30.0,
+  "kmax": 6,
+  "inner_kinds": 5,
+  "junction_candidates": 200,
+  "feasible": true,
+  "cable_cost": 15.72582302500376,
+  "turbine_cost": 39.223383169499996,
+  "cost": 54.94920619450376,
+  "energy": 70.08635699999999,
+  "n_turbines": 9,
+  "turbines": [
+    123,
+    126,
+    129,
+    130,
+    131,
+    133,
+    136,
+    137,
+    139
+  ],
+  "junctions": [
+    76,
+    82
+  ],
+  "start_cost": 57.12181353203912,
+  "start_seconds": 0.026584250037558377,
+  "load_seconds": 0.005855333060026169,
+  "search_seconds": 30.002562917070463,
+  "time_to_best": 0.18,
+  "rounds": 5064,
+  "evaluations": 318752,
+  "history": [
+    [
+      0.03,
+      57.12181353203912
+    ],
+    [
+      0.06,
+      57.00891075670789
+    ],
+    [
+      0.18,
+      54.94920619450376
+    ]
+  ]
+}

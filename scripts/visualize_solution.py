@@ -7,6 +7,11 @@ substations are not physical distances, so substations are left out of the MDS
 step and placed afterwards by least-squares trilateration. The resulting map is
 correct up to rotation, reflection and scale.
 
+Each map is saved with a table of its selected turbines, <tag>_turbines.csv
+(energy, cost, cost per GWh and cable neighbours). Maps with more than 30
+selected vertices, such as Region B, are drawn without labels; the table gives
+the turbine IDs instead.
+
 Landscape-model result files (with a landscape_impact column, written by
 export_and_validate with impact weights) are detected automatically: cables and
 turbines are then coloured by landscape impact on one shared scale, and the side
@@ -236,6 +241,32 @@ def build_graph(tag: str, nodes: pd.DataFrame, results_dir: Path) -> nx.Graph:
     return G
 
 
+def write_turbine_table(G: nx.Graph, path: Path) -> Path:
+    """Write one row per selected turbine, so the map can stay unlabelled.
+
+    Rows are sorted by cost per GWh, the quantity the map's turbine colours show, so
+    the table reads in the same order as the colour scale (cheapest energy first).
+    `connected_to` lists the vertices each turbine is cabled to, which links a row
+    to its place in the network. Landscape-model results also get the turbine's
+    landscape impact.
+    """
+    rows = []
+    for v, d in G.nodes(data=True):
+        if d["role"] != "turbine":
+            continue
+        row = {"turbine": v,
+               "energy_GWh": d["q_GWh"],
+               "turbine_cost_million_EUR": d["w_million_EUR"],
+               "cost_per_GWh_million_EUR": d["w_million_EUR"] / d["q_GWh"] if d["q_GWh"] else np.nan,
+               "connected_to": " ".join(str(u) for u in sorted(G.neighbors(v)))}
+        if G.graph["landscape"]:
+            row["landscape_impact"] = d["impact"]
+        rows.append(row)
+    table = pd.DataFrame(rows).sort_values(["cost_per_GWh_million_EUR", "turbine"])
+    table.round(4).to_csv(path, index=False)
+    return path
+
+
 def _summary_text(summary: dict, G: nx.Graph | None = None) -> str:
     def f(x, fmt):
         return "n/a" if x is None else format(x, fmt)
@@ -409,7 +440,7 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
                edgecolors="black", linewidths=1.8, zorder=6)
 
     if labels is None:
-        labels = len(selected) <= 60
+        labels = len(selected) <= 30          # Region B designs (about 60 vertices) are too dense to label
     if labels:
         for v in selected:
             x, y = pos[v]
@@ -458,6 +489,8 @@ def plot_solution(case: str, base: Path = BASE, results_dir: Path | None = None,
     out = Path(out or results_dir / f"{tag}_solution.png")
     fig.savefig(out, dpi=200, bbox_inches="tight")
     print(f"[plot] saved {out}")
+    table = write_turbine_table(G, out.with_name(f"{tag}_turbines.csv"))
+    print(f"[table] saved {table}")
     if show:
         plt.show()
     return fig, ax, G
@@ -473,7 +506,7 @@ def main():
                    help="folder with <case>_nodes/edges/summary files (default: results/)")
     p.add_argument("--out", type=Path, default=None, help="output image path")
     p.add_argument("--labels", action=argparse.BooleanOptionalAction, default=None,
-                   help="label selected nodes (default: only if <= 60 selected)")
+                   help="label selected nodes (default: only if <= 30 selected)")
     p.add_argument("--recompute-layout", action="store_true",
                    help="ignore the cached <case>_layout.csv")
     p.add_argument("--impact-max", type=float, default=None,

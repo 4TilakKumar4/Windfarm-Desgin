@@ -1,0 +1,57 @@
+{
+  "status": "heuristic (design fixed and checked in AMPL)",
+  "objective_million_EUR": 260.0254492217552,
+  "best_bound": null,
+  "relative_gap": null,
+  "energy_GWh": 301.035266,
+  "quota_GWh": 300,
+  "selected_vertices": 60,
+  "selected_edges": 59,
+  "selected_turbines": 46,
+  "is_tree": true,
+  "all_fixed_selected": true,
+  "independently_validated": true,
+  "ampl_solve_seconds": 6.237272375030443,
+  "solver_options": "mip:bestbound=1 mipgap=0.0001 timelim=300",
+  "method": "vns",
+  "case": "regionB",
+  "tag": "regionB_vns",
+  "heuristic_cost": 260.02544922175525,
+  "heuristic_seconds": 361.4299955839524,
+  "reference_cost": 260.59793998045495,
+  "reference_file": "results/final/baseline/regionB_heuristic_summary.json",
+  "details": {
+    "best_seed": 1,
+    "time_limit_per_seed": 120.0,
+    "k_max": 6,
+    "runs": [
+      {
+        "seed": 1,
+        "start_cost": 260.258866519551,
+        "cost": 260.02544922175525,
+        "time_to_best": 7.03,
+        "rounds": 312,
+        "evaluations": 864496,
+        "n_turbines": 46
+      },
+      {
+        "seed": 2,
+        "start_cost": 260.258866519551,
+        "cost": 260.02544922175525,
+        "time_to_best": 2.16,
+        "rounds": 338,
+        "evaluations": 865277,
+        "n_turbines": 46
+      },
+      {
+        "seed": 3,
+        "start_cost": 260.258866519551,
+        "cost": 260.02544922175525,
+        "time_to_best": 2.1,
+        "rounds": 312,
+        "evaluations": 887754,
+        "n_turbines": 46
+      }
+    ]
+  }
+}

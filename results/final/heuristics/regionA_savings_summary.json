@@ -1,0 +1,85 @@
+{
+  "status": "heuristic (design fixed and checked in AMPL)",
+  "objective_million_EUR": 54.94920619450375,
+  "best_bound": null,
+  "relative_gap": null,
+  "energy_GWh": 70.086357,
+  "quota_GWh": 70,
+  "selected_vertices": 14,
+  "selected_edges": 13,
+  "selected_turbines": 9,
+  "is_tree": true,
+  "all_fixed_selected": true,
+  "independently_validated": true,
+  "ampl_solve_seconds": 0.15343158307950944,
+  "solver_options": "mip:bestbound=1 mipgap=0.0001 timelim=300",
+  "method": "savings",
+  "case": "regionA",
+  "tag": "regionA_savings",
+  "heuristic_cost": 54.94920619450376,
+  "heuristic_seconds": 2.915764083038084,
+  "reference_cost": 54.949204421256155,
+  "reference_file": "results/final/baseline/regionA_summary.json",
+  "details": {
+    "search": "best",
+    "starts": [
+      {
+        "start": "greedy",
+        "start_cost": 58.17697350476107,
+        "cost": 57.12181353203912,
+        "moves": 3,
+        "stopped": "no move improves (local optimum)",
+        "turbines": [
+          125,
+          126,
+          127,
+          130,
+          131,
+          133,
+          135,
+          137,
+          138,
+          140
+        ]
+      },
+      {
+        "start": "knapsack beta=0.0",
+        "start_cost": 57.59454648359358,
+        "cost": 55.1258235523055,
+        "moves": 3,
+        "stopped": "no move improves (local optimum)",
+        "turbines": [
+          123,
+          126,
+          129,
+          130,
+          131,
+          133,
+          136,
+          137,
+          139
+        ]
+      },
+      {
+        "start": "knapsack beta=0.5",
+        "start_cost": 58.11554784701268,
+        "cost": 55.34894907598901,
+        "moves": 1,
+        "stopped": "no move improves (local optimum)",
+        "turbines": [
+          123,
+          125,
+          126,
+          127,
+          129,
+          130,
+          136,
+          139,
+          143
+        ]
+      }
+    ],
+    "best_start": "knapsack beta=0.0",
+    "cost_before_junctions": 55.1258235523055
+  }
+}
