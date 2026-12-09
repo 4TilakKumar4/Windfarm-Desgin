@@ -1,0 +1,17 @@
+Understand data
+    # turbines, edges, vertices, quota, total energy available
+Find shortest, cheapest path for each turbine using Dijkstra's and display
+Calculate the costs per energy (turbine + direct cable)
+Plot direct routes
+Compute pairwise savings. Savings for combining routes like Clare-Wright
+Grow a network turbine by turbine until quota is met
+    Cheapest cost per energy given what is already built
+Find MST for chosen set of turbines
+    It first grows a tree by always attaching the closest remaining turbine, then takes the MST on the vertices used and prunes dead ends. This is the function every later step uses to price a choice of turbines.
+Try swapping the set of turbines by looking at each set that can be reached with one move
+    the moves are drop, add, swap one, replace two with one, and replace one with two. Any set that misses the quota is skipped. On Region B the cheap moves are tried first, with a time limit.
+From AI: “it picks a better starting set of turbines than the greedy build”
+    Pick the cheapest set of turbines that meets the quota when each turbine is charged its own cost plus β times its direct cable (β = 0, 0.5, 1), then run the swap search from each start and keep the best
+Junctions, tries adding branching points to the tree if worth it
+    200 closest for part B
+Validate and save
