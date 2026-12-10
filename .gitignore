@@ -40,6 +40,8 @@ venv/
 env/
 .env
 
+archive/
+
 
 # Jupyter
 .ipynb_checkpoints/

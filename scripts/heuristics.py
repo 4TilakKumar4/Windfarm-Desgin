@@ -737,7 +737,7 @@ def knapsack_lower_bound(inst, include_substations=True):
 # lam in [0, 1] blends in the parent-edge bound (both hold for every S, so any convex
 # combination does): each terminal other than r also pays lam * (cheapest incident cable)
 # and the tree term is scaled by (1 - lam).
-def mst_lower_bound(inst, lam=0.0, time_limit=300, log=print):
+def mst_lower_bound(inst, lam=0.0, time_limit=300, log=print, threads=None, log_file=None):
     """Valid lower bound from w + parent-edge/Steiner-MST terms; returns (bound, details)."""
     P, F = list(inst.P), list(inst.F)
     T = P + F
@@ -767,7 +767,12 @@ def mst_lower_bound(inst, lam=0.0, time_limit=300, log=print):
     ampl.param["r"] = T.index(inst.r)
     ampl.option["solver"] = "gurobi"
     ampl.option["solver_msg"] = 0
-    ampl.option["gurobi_options"] = f"mip:bestbound=1 mipgap=0 timelim={time_limit}"
+    opts = f"mip:bestbound=1 mipgap=0 timelim={time_limit}"
+    if threads:
+        opts += f" threads={threads}"
+    if log_file:
+        opts += f" outlev=1 logfile={log_file}"
+    ampl.option["gurobi_options"] = opts
     t0 = time.perf_counter()
     ampl.solve()
     bound = float(ampl.get_value("Investment.bestbound"))
